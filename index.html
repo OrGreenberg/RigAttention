@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rig Attention: Training-Free Multi-Camera Video Generation</title>
+<meta name="description" content="Rig Attention turns a frozen video transformer into a synchronized multi-camera generator without training.">
+<meta property="og:title" content="Rig Attention: Training-Free Multi-Camera Video Generation">
+<meta property="og:description" content="Each camera's self-attention also reads its neighbours' keys and values, placed where their rays fall in its own frame.">
+<meta property="og:url" content="https://orgreenberg.github.io/RigAttention/">
+<meta property="og:image" content="https://orgreenberg.github.io/RigAttention/assets/teaser-preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="project.css?v=93db1a08">
+</head>
+<body class="project">
+
+<header class="hero">
+  <h1>Rig Attention</h1>
+  <p class="tagline">Training-Free Multi-Camera Video Generation</p>
+  <p class="authors">
+    <span>Or Greenberg<sup>1,2</sup></span>
+    <span>Michael Green<sup>2</sup></span>
+    <span>Eran Kishon<sup>2</sup></span>
+    <span>Dan Levi<sup>2</sup></span>
+    <span>Dani Lischinski<sup>1</sup></span>
+  </p>
+  <p class="affil"><sup>1</sup>Hebrew University of Jerusalem &nbsp;&nbsp; <sup>2</sup>GM AI Research</p>
+  <p class="buttons"><a class="btn" href="Rig_Attention.pdf">Paper + supplementary (PDF)</a><a class="btn" href="supp.html">Supplementary results (HTML)</a><span class="btn disabled" title="Coming soon">Code <small>(coming soon)</small></span></p>
+</header>
+
+<main>
+
+
+<section id="teaser">
+  <div class="tz">
+    <div class="tz-box tz-blue">
+      <div class="tz-ring"><img src="teaser/ring-icon.png" alt="The six cameras of the surround rig, seen from above"></div>
+      <div class="tz-strips">
+        <div class="tz-row"><span class="tz-rowlabel muted">Independent</span><video class="" data-group="ring" muted loop playsinline autoplay preload="auto"><source src="teaser/independent.webm?v=43db3bfd" type="video/webm"><source src="teaser/independent.mp4?v=aaaea5f9" type="video/mp4"></video></div>
+        <div class="tz-row"><span class="tz-rowlabel">RigAtt</span><video class="" data-group="ring" muted loop playsinline autoplay preload="auto"><source src="teaser/ours.webm?v=d075bfda" type="video/webm"><source src="teaser/ours.mp4?v=075f57c3" type="video/mp4"></video></div>
+      </div>
+      <div class="tz-title">Synchronized Multi-Camera</div>
+    </div>
+    <div class="tz-bottom">
+      <div class="tz-box tz-orange">
+        <svg class="tz-arrow" viewBox="0 0 40 100" aria-hidden="true"><path d="M30 6 C4 10 4 70 28 90" fill="none" stroke="#222" stroke-width="1.3"/><path d="M22 84 L29 91 L19 93" fill="none" stroke="#222" stroke-width="1.3"/></svg>
+        <div class="tz-stack">
+          <video class="" data-group="control" muted loop playsinline autoplay preload="auto"><source src="teaser/control-condition.webm?v=ae5c1134" type="video/webm"><source src="teaser/control-condition.mp4?v=a420a986" type="video/mp4"></video>
+          <video class="" data-group="control" muted loop playsinline autoplay preload="auto"><source src="teaser/control-result.webm?v=e0caa69b" type="video/webm"><source src="teaser/control-result.mp4?v=8ee01cce" type="video/mp4"></video>
+        </div>
+        <div class="tz-title">Per-view Control</div>
+      </div>
+      <div class="tz-box tz-gray">
+        <div class="tz-frozen"><img src="teaser/frozen-block.png" alt="One transformer block: self-attention with Rig Attention, cross-attention, feed-forward"><span class="tz-snow" aria-label="frozen">&#10052;</span></div>
+        <div class="tz-title">Training-Free</div>
+      </div>
+      <div class="tz-box tz-green">
+        <div class="tz-wide"><img class="tz-rig3d" src="teaser/wide-rig-3d.png" alt="Three cameras A, B, C seen from the side"><video class="" data-group="wide" muted loop playsinline autoplay preload="auto"><source src="teaser/wide.webm?v=31e1fbb2" type="video/webm"><source src="teaser/wide.mp4?v=06770941" type="video/mp4"></video></div>
+        <div class="tz-title">Open-Set Rigs</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section id="method" class="text">
+  <h2>How it works</h2>
+  <img class="wide" src="assets/architecture.png" alt="Rig Attention architecture">
+  <ol class="steps">
+    <li>Every camera, the <i>reader</i>, runs its own copy of the frozen model, at full resolution and with its own prompt or condition.</li>
+    <li>In every transformer block and at every denoising step, the reader&rsquo;s self-attention also reads the keys and values of its neighbours.</li>
+    <li><b>RoPE placement.</b> The neighbours&rsquo; keys are re-rotated to the positions where their rays fall in the reader&rsquo;s own grid, continuing the grid past the reader&rsquo;s borders. The positions come from the calibration alone (intrinsics and rotations).</li>
+    <li>The reader&rsquo;s own tokens and the placed neighbours are merged exactly, with one softmax over both. The neighbour appears to the reader as a continuation of its own image, which the model already knows how to process.</li>
+  </ol>
+</section>
+
+<section id="rigs">
+  <h2>Any rig</h2>
+  <p class="lead">The calibration is an input at inference, so one frozen model serves rigs of very different shapes.</p>
+  <div class="stack"><div class="cycle "><div class="cap"><span class="name">Six cameras, no overlap</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:1920 / 184" data-src="videos/s1_nooverlap/p1_ours.mp4" data-seams="0.1667,0.3333,0.5,0.6667,0.8333"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 184" data-src="videos/s1_nooverlap/p3_ours.mp4" data-seams="0.1667,0.3333,0.5,0.6667,0.8333"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 184" data-src="videos/s1_nooverlap/p4_ours.mp4" data-seams="0.1667,0.3333,0.5,0.6667,0.8333"></div></div></div><div class="cycle "><div class="cap"><span class="name">Cameras that overlap</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:1920 / 446" data-src="videos/s2_overlap/p1_ours.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 446" data-src="videos/s2_overlap/p2_ours.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 446" data-src="videos/s2_overlap/p3_ours.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 446" data-src="videos/s2_overlap/p4_ours.mp4"></div></div></div><div class="cycle "><div class="cap"><span class="name">Narrow rig: unseen wedges between the cameras</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:1920 / 384" data-src="videos/s5_irregular/narrow_indoor-museum.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 384" data-src="videos/s5_irregular/narrow_stampede.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 384" data-src="videos/s5_irregular/narrow_bumper-cars.mp4"></div></div></div></div>
+  <div class="pair"><div class="pair-item" style="flex:1.493 1 0"><div class="cycle "><div class="cap"><span class="name">Non-uniform rig</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:1636 / 1096" data-src="videos/s5_irregular/nonuniform_p1.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1636 / 1096" data-src="videos/s5_irregular/nonuniform_p3.mp4"></div></div></div></div><div class="pair-item" style="flex:2.046 1 0"><div class="cycle "><div class="cap"><span class="name">Rolled and tilted rig</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:1244 / 608" data-src="videos/s5_irregular/tilt_p1.mp4"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1244 / 608" data-src="videos/s5_irregular/tilt_p3.mp4"></div></div></div></div></div>
+</section>
+
+<section id="control">
+  <h2>Per-view control</h2>
+  <p class="lead">Each camera keeps its own copy of the model, so each can follow its own prompt or its own spatial condition. In each pair, the camera on the left has no condition at all.</p>
+  <div class="cycle "><div class="cap"><span class="name">A prompt per camera: city street at the back, promenade at the sides, beach at the front</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:2496 / 278" data-src="videos/s4_control/a_prompts.mp4" data-seams="0.172,0.322,0.479,0.636,0.807" data-seams-bottom="14.7%"></div></div></div>
+  <div class="cards"><div class="cycle "><div class="cap"><span class="name">Skeleton on RIGHT only</span></div><div class="item sync active"><div class="cond"><div class="thumbs"><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/b1_condition.mp4"></div></div><div class="clip " style="aspect-ratio:1352 / 378" data-src="videos/s4_control/b1_result.mp4" data-seams="0.5"></div></div></div><div class="item sync"><div class="cond"><div class="thumbs"><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/b2_condition.mp4"></div></div><div class="clip " style="aspect-ratio:1352 / 378" data-src="videos/s4_control/b2_result.mp4" data-seams="0.5"></div></div></div><div class="item sync"><div class="cond"><div class="thumbs"><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/b3_condition.mp4"></div></div><div class="clip " style="aspect-ratio:1352 / 378" data-src="videos/s4_control/b3_result.mp4" data-seams="0.5"></div></div></div></div><div class="cycle "><div class="cap"><span class="name">Depth on RIGHT only</span></div><div class="item sync active"><div class="cond"><div class="thumbs"><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/c1_condition.mp4"></div></div><div class="clip " style="aspect-ratio:1352 / 378" data-src="videos/s4_control/c1_result.mp4" data-seams="0.5"></div></div></div></div><div class="cycle "><div class="cap"><span class="name">Scribble on RIGHT only</span></div><div class="item sync active"><div class="cond"><div class="thumbs"><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/c2_condition.mp4"></div></div><div class="clip " style="aspect-ratio:1352 / 378" data-src="videos/s4_control/c2_result.mp4" data-seams="0.5"></div></div></div></div><div class="cycle "><div class="cap"><span class="name">Depth on LEFT, skeleton on RIGHT</span></div><div class="item sync active"><div class="cond"><div class="thumbs"><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/d1_condition_left.mp4"></div><div class="clip thumb" style="aspect-ratio:832 / 480" data-src="videos/s4_control/d1_condition_front.mp4"></div></div><div class="clip " style="aspect-ratio:1352 / 378" data-src="videos/s4_control/d1_result.mp4" data-seams="0.5"></div></div></div></div></div>
+</section>
+
+<section id="backbones">
+  <h2>Other video backbones</h2>
+  <p class="lead">The same mechanism, unchanged, with no training, on Wan2.2, LTX-2.3 and LongCat-Video.</p>
+  <div class="cycle "><div class="cap"><span class="name">Three cameras of the six-camera ring, one scene on each backbone</span></div><div class="item sync active"><div class="rows "><div class="rowlabel">Wan2.2 A14B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p1_wan.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LTX-2.3 22B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p1_ltx.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LongCat-Video 13.6B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p1_longcat.mp4" data-seams="0.3325,0.6675"></div></div></div><div class="item sync"><div class="rows "><div class="rowlabel">Wan2.2 A14B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p2_wan.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LTX-2.3 22B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p2_ltx.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LongCat-Video 13.6B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p2_longcat.mp4" data-seams="0.3325,0.6675"></div></div></div><div class="item sync"><div class="rows "><div class="rowlabel">Wan2.2 A14B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p3_wan.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LTX-2.3 22B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p3_ltx.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LongCat-Video 13.6B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p3_longcat.mp4" data-seams="0.3325,0.6675"></div></div></div><div class="item sync"><div class="rows "><div class="rowlabel">Wan2.2 A14B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p4_wan.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LTX-2.3 22B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p4_ltx.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LongCat-Video 13.6B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p4_longcat.mp4" data-seams="0.3325,0.6675"></div></div></div><div class="item sync"><div class="rows "><div class="rowlabel">Wan2.2 A14B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p5_wan.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LTX-2.3 22B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p5_ltx.mp4" data-seams="0.3325,0.6675"></div><div class="rowlabel">LongCat-Video 13.6B</div><div class="clip " style="aspect-ratio:2520 / 480" data-src="videos/s1b_backbones/p5_longcat.mp4" data-seams="0.3325,0.6675"></div></div></div></div>
+</section>
+
+<section id="beyond">
+  <h2>Images and audio</h2>
+  <p class="lead">With a text-to-image transformer, six independent images become one 360&deg; scene; with a text-to-audio model, two streams play the same events at the same times.</p>
+  <div class="cycle "><div class="cap"><span class="name">Text-to-image: FLUX.1-dev, six images become one 360&deg; scene</span></div><div class="item sync active"><div class="clip " style="aspect-ratio:1920 / 336" data-src="images/s7_flux/f01.jpg"></div></div><div class="item sync"><div class="clip " style="aspect-ratio:1920 / 336" data-src="images/s7_flux/f02.jpg"></div></div></div>
+  <p class="subtitle">Text-to-audio: two LTX-2.3 audio streams, one in each ear. Use headphones.</p><div class="audiogrid"><div class="audiocard"><div class="cap"><span class="name">Separate hits: hammer strikes</span></div><div class="rows"><div class="rowlabel">Independent</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/hits_hammer_s0_uncoupled.png"></div><audio controls preload="none" src="audio/s7_audio/hits_hammer_s0_uncoupled_stereo.mp3"></audio></div><div class="rowlabel ours">Ours</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/hits_hammer_s0_ours.png"></div><audio controls preload="none" src="audio/s7_audio/hits_hammer_s0_ours_stereo.mp3"></audio></div></div></div><div class="audiocard"><div class="cap"><span class="name">Separate hits: tom drum</span></div><div class="rows"><div class="rowlabel">Independent</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/hits_tom_s1_uncoupled.png"></div><audio controls preload="none" src="audio/s7_audio/hits_tom_s1_uncoupled_stereo.mp3"></audio></div><div class="rowlabel ours">Ours</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/hits_tom_s1_ours.png"></div><audio controls preload="none" src="audio/s7_audio/hits_tom_s1_ours_stereo.mp3"></audio></div></div></div><div class="audiocard"><div class="cap"><span class="name">Continuous: racing car passes</span></div><div class="rows"><div class="rowlabel">Independent</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/continuous_race_car_s0_uncoupled.png"></div><audio controls preload="none" src="audio/s7_audio/continuous_race_car_s0_uncoupled_stereo.mp3"></audio></div><div class="rowlabel ours">Ours</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/continuous_race_car_s0_ours.png"></div><audio controls preload="none" src="audio/s7_audio/continuous_race_car_s0_ours_stereo.mp3"></audio></div></div></div><div class="audiocard"><div class="cap"><span class="name">Continuous: violin melody</span></div><div class="rows"><div class="rowlabel">Independent</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/continuous_violin_s0_uncoupled.png"></div><audio controls preload="none" src="audio/s7_audio/continuous_violin_s0_uncoupled_stereo.mp3"></audio></div><div class="rowlabel ours">Ours</div><div class="audio"><div class="clip spectrogram" style="aspect-ratio:900 / 220" data-src="images/s7_audio/continuous_violin_s0_ours.png"></div><audio controls preload="none" src="audio/s7_audio/continuous_violin_s0_ours_stereo.mp3"></audio></div></div></div></div>
+</section>
+
+<section id="bibtex" class="text">
+  <h2>BibTeX</h2>
+  <pre class="bibtex">@article{greenberg2026rigattention,
+  title   = {Rig Attention: Training-Free Multi-Camera Video Generation},
+  author  = {Greenberg, Or and Green, Michael and Kishon, Eran and Levi, Dan and Lischinski, Dani},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+</section>
+
+</main>
+
+<footer class="foot">Clips play in sync and loop; double-click a clip for full screen. Best viewed in Chrome or Firefox.</footer>
+
+<script src="teaser.js?v=a53beff9"></script>
+<script src="project.js?v=8337556e"></script>
+</body>
+</html>
